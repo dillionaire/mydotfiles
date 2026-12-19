@@ -173,6 +173,29 @@ if [[ "$OSTYPE" == darwin* ]]; then
     [[ -n "$chonk_key" ]] && export CHONK_API_KEY="$chonk_key"
     unset chonk_key
   fi
+  # Claude Code on Oathbreaker models (mirrors Chonk's _obcc). Separate config
+  # dir so the Anthropic login and history stay untouched; the key is read from
+  # the login Keychain (service OATHBREAKER_API_KEY) per call, never exported.
+  # usage: _obcc <model> <context tokens> <max output tokens> [claude args...]
+  _obcc() {
+    local m="$1" ctx="$2" out="$3" key; shift 3
+    key="$(security find-generic-password -a "$USER" -s OATHBREAKER_API_KEY -w 2>/dev/null)"
+    [[ -n "$key" ]] || { print -u2 "_obcc: no OATHBREAKER_API_KEY in the login Keychain"; return 1; }
+    CLAUDE_CONFIG_DIR="${CLAUDE_CONFIG_DIR:-$HOME/.claude-oathbreaker}" \
+    ANTHROPIC_BASE_URL="https://oathbreaker.ai" \
+    ANTHROPIC_AUTH_TOKEN="$key" \
+    ANTHROPIC_MODEL="$m" \
+    ANTHROPIC_DEFAULT_OPUS_MODEL="$m" \
+    ANTHROPIC_DEFAULT_SONNET_MODEL="$m" \
+    ANTHROPIC_DEFAULT_HAIKU_MODEL="$m" \
+    CLAUDE_CODE_SUBAGENT_MODEL="$m" \
+    CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1 \
+    CLAUDE_CODE_MAX_CONTEXT_TOKENS="$ctx" \
+    CLAUDE_CODE_MAX_OUTPUT_TOKENS="$out" \
+    claude "$@"
+  }
+  dsflash() { _obcc oathbreaker-deepseek-v4.1-flash-1214 262144 32768 "$@"; }
+  kimi()    { _obcc oathbreaker-kimi-k3.1-pro 524288 24576 "$@"; }
 else
   alias update="sudo apt update && sudo apt upgrade -y"
 fi
